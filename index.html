@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Carteirinha Digital de Estudante</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link rel="manifest" href="manifest.json?v=3">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .header {
+            background: linear-gradient(170deg, #D0005E 0%, #C40061 40%, #203A8F 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-icon { cursor: pointer; padding: 5px; }
+        .header-icon img { height: 20px; }
+        .header-title { text-align: center; font-size: 19px; font-weight: 500; margin: auto; }
+
+        .tabs { display: flex; border-bottom: 2px solid #ddd; background: white; }
+        .tab-button {
+            flex: 1; padding: 12px; background: none; border: none;
+            cursor: pointer; font-size: 16px; font-weight: 600; color: #999;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-button.active { color: #E91E63; border-bottom-color: #E91E63; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        .card {
+            background: #DFDFDF;
+            border-radius: 24px 24px 25px 25px;
+            padding: 24px 10px;
+            margin: 10px 10px 0px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* AJUSTE SOLICITADO: ALINHAMENTO DA FOTO E BLOCOS */
+        .card-top {
+            display: flex !important;
+            align-items: stretch !important;
+            gap: 16px !important;
+        }
+
+        .card-photo {
+            flex: 0 0 135px !important;
+            display: flex !important;
+        }
+
+        .card-photo img {
+            height: 100% !important;
+            width: 100% !important;
+            border-radius: 12px !important;
+            object-fit: cover !important;
+        }
+
+        .card-info {
+            flex: 1 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+        }
+
+        .info-box { background: white; border-radius: 16px; padding: 12px; margin: 0 !important; }
+        .info-box.dark { background: #9E9E9E; color: white; text-align: center; }
+        
+        #info-label1 img { height: 26px; }
+        #info-label2 { font-size: 9px; padding-bottom: 3px; }
+        
+        .info-label { font-size: 6px; color: #C2185B; font-weight: 600; text-transform: uppercase; text-align: center; }
+        .info-box.dark .info-label { color: white; }
+        .info-value { font-size: 16px; color: #11181C; font-weight: 600; }
+        #display-matricula { color: white; }
+        .info-box.dark .info-value { font-size: 20px; }
+
+        .card-name { text-align: center; padding: 12px 0; border-bottom: 1px solid #D3D3D3; font-size: 18px; font-weight: 500; color: #C2185B; }
+        
+        .card-course { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 10px; }
+        .course-label, .data-label { font-size: 14px; color: #757575; font-weight: 600; margin-bottom: 4px; text-align: left; }
+        .course-value, .data-value { font-size: 15px; font-weight: bold; color: #C2185B; text-align: left; }
+
+        .card-data { display: flex; flex-direction: column; gap: 12px; }
+        .data-row { display: flex; gap: 16px; }
+        .data-item { text-align: left; }
+        
+        .align-right { text-align: right !important; }
+        .align-right .course-value { font-size: 15px; text-align: left !important; }
+
+        .security-toggle { display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 0; }
+        .qr-icon-svg { width: 22px; height: 22px; fill: #888; }
+        .switch { position: relative; display: inline-block; width: 42px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #888; transition: .3s; border-radius: 22px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 2px; bottom: 2px; background-color: white; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background-color: #888; }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        .code-container { display: flex; justify-content: center; align-items: center; min-height: 160px; padding-bottom: 20px; }
+        #barcode { display: none; width: 100%; }
+        #barcode img { width: 100%; height: 100px; object-fit: stretch; }
+
+        .form-group { margin-bottom: 16px; padding: 0 10px; }
+        .form-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
+        .form-row { display: flex; gap: 16px; }
+        .button-primary { background: #E91E63; color: white; border: none; padding: 15px; border-radius: 8px; width: 100%; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body id="appBody">
+    <div class="container">
+        <div class="header">
+            <div class="header-icon" onclick="toggleTabs()">
+                <img src="IMG/Screenshot_3.jpg" alt="Logo">
+            </div>
+            <div class="header-title">Carteirinha Digital</div>
+            <div style="width: 20px;"></div>
+        </div>
+
+        <div class="tabs" id="tabBar">
+            <button class="tab-button active" onclick="switchTab('view')">Visualizar</button>
+            <button class="tab-button" onclick="switchTab('edit')">Editar</button>
+        </div>
+
+        <div id="view" class="tab-content active">
+            <div class="card">
+                <div class="card-top">
+                    <div class="card-photo"><img src="IMG/Screenshot_1.jpg" alt="Foto"></div>
+                    <div class="card-info">
+                        <div class="info-box"><div class="info-label" id="info-label1"><img src="IMG/afya.jpg" alt="Logo"></div><div class="info-value">Afya Centro Universitario de Pato Branco</div></div>
+                        <div class="info-box dark"><div class="info-label" id="info-label2">MATRÍCULA</div><div class="info-value" id="display-matricula">2588792</div></div>
+                    </div>
+                </div>
+
+                <div class="card-name" id="display-name">MARCELO LEOPOLDO ECKHARDT JACOBI DOS SANTOS</div>
+
+                <div class="card-course">
+                    <div class="data-item">
+                        <div class="course-label">CURSO</div>
+                        <div class="course-value" id="display-course">EDUCAÇÃO FÍSICA<br>BACHARELADO</div>
+                    </div>
+                    <div class="data-item align-right">
+                        <div class="course-label">PERÍODO</div>
+                        <div class="course-value" id="display-period">1</div>
+                    </div>
+                </div>
+
+                <div class="card-data">
+                    <div class="data-row">
+                        <div class="data-item"><div class="data-label">DATA NASCIMENTO</div><div class="data-value" id="display-birthDate">09/06/2006</div></div>
+                        <div class="data-item"><div class="data-label">STATUS</div><div class="data-value" id="display-status">Ativo</div></div>
+                        <div class="data-item align-right"><div class="data-label">VALIDADE</div><div class="data-value" id="display-validity">31/12/2024</div></div>
+                    </div>
+                    <div class="data-row">
+                        <div class="data-item"><div class="data-label">IDENTIDADE</div><div class="data-value" id="display-identity">136102761</div></div>
+                        <div class="data-item align-right"><div class="data-label">CPF</div><div class="data-value" id="display-cpf">082.756.959-96</div></div>
+                    </div>
+                </div>
+
+                <div class="security-toggle">
+                    <svg class="qr-icon-svg" viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-3 0h2v2h-2v-2zm3 3h3v2h-3v-2zm-3 0h2v2h-2v-2zm3 3h3v2h-3v-2zm-3 0h2v2h-2v-2z"/></svg>
+                    <label class="switch">
+                        <input type="checkbox" id="codeSwitcher" onclick="toggleCodes()">
+                        <span class="slider"></span>
+                    </label>
+                    <svg style="width:24px; height:24px; fill:#888" viewBox="0 0 24 24"><path d="M3 5h2v14H3V5zm4 0h1v14H7V5zm3 0h2v14h-2V5zm4 0h1v14h-1V5zm3 0h2v14h-2V5zm4 0h1v14h-1V5z"/></svg>
+                </div>
+
+                <div class="code-container">
+                    <div id="qrcode"></div>
+                    <div id="barcode"><img src="https://bwipjs-api.metafloor.com/?bcid=code128&text=2588792&scale=3&rotate=N" alt="Barcode"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="edit" class="tab-content">
+            <form onsubmit="saveData(event)" style="padding-top: 15px;">
+                <div class="form-group"><label class="form-label">Nome Completo</label><input type="text" id="name" class="form-input"></div>
+                <div class="form-group"><label class="form-label">Instituição</label><input type="text" id="institution" class="form-input"></div>
+                <div class="form-row">
+                    <div class="form-group" style="flex:1"><label class="form-label">Matrícula</label><input type="text" id="matricula" class="form-input"></div>
+                    <div class="form-group" style="flex:1"><label class="form-label">Período</label><input type="text" id="period" class="form-input"></div>
+                </div>
+                <div class="form-group"><label class="form-label">Curso</label><input type="text" id="course" class="form-input"></div>
+                <div class="form-row">
+                    <div class="form-group" style="flex:1"><label class="form-label">Nascimento</label><input type="text" id="birthDate" class="form-input"></div>
+                    <div class="form-group" style="flex:1"><label class="form-label">Status</label><input type="text" id="status" class="form-input"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group" style="flex:1"><label class="form-label">Validade</label><input type="text" id="validity" class="form-input"></div>
+                    <div class="form-group" style="flex:1"><label class="form-label">CPF</label><input type="text" id="cpf" class="form-input"></div>
+                </div>
+                <div class="form-group"><label class="form-label">Identidade</label><input type="text" id="identity" class="form-input"></div>
+                <div style="padding: 10px;"><button type="submit" class="button-primary">SALVAR DADOS</button></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function toggleTabs() {
+            const tabs = document.getElementById('tabBar');
+            tabs.style.display = (window.getComputedStyle(tabs).display === 'none') ? 'flex' : 'none';
+        }
+
+        function toggleCodes() {
+            const qr = document.getElementById('qrcode');
+            const bar = document.getElementById('barcode');
+            const isChecked = document.getElementById('codeSwitcher').checked;
+            qr.style.display = isChecked ? 'none' : 'block';
+            bar.style.display = isChecked ? 'block' : 'none';
+        }
+
+        function switchTab(name) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+            document.getElementById(name).classList.add('active');
+            const buttons = document.querySelectorAll('.tab-button');
+            if (name === 'view') buttons[0].classList.add('active');
+            else buttons[1].classList.add('active');
+        }
+
+        function generateQR(text) {
+            const qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = "";
+            new QRCode(qrContainer, { text: text, width: 150, height: 150 });
+        }
+
+        function saveData(e) {
+            e.preventDefault();
+            const mat = document.getElementById('matricula').value;
+            const nameValue = document.getElementById('name').value;
+            const courseValue = document.getElementById('course').value;
+
+            if(nameValue) document.getElementById('display-name').innerText = nameValue.toUpperCase();
+            if(mat) document.getElementById('display-matricula').innerText = mat;
+            if(courseValue) document.getElementById('display-course').innerHTML = courseValue.toUpperCase().replace(/\n/g, '<br>');
+            
+            document.getElementById('display-period').innerText = document.getElementById('period').value;
+            document.getElementById('display-birthDate').innerText = document.getElementById('birthDate').value;
+            document.getElementById('display-status').innerText = document.getElementById('status').value;
+            document.getElementById('display-validity').innerText = document.getElementById('validity').value;
+            document.getElementById('display-identity').innerText = document.getElementById('identity').value;
+            document.getElementById('display-cpf').innerText = document.getElementById('cpf').value;
+
+            if(mat) {
+                document.querySelector('#barcode img').src = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${mat}&scale=3&rotate=N`;
+                generateQR(mat);
+            }
+            switchTab('view');
+        }
+
+        window.onload = () => { generateQR("2588792"); };
+    </script>
+</body>
+</html>
